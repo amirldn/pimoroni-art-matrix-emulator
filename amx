@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Art Matrix emulator. ./amx --help
+set -euo pipefail
+REPO="$(cd "$(dirname "$0")" && pwd)"
+VENV="$REPO/.cache/venv"
+if [[ ! -x "$VENV/bin/python" ]]; then
+  echo "amx: setting up $VENV (numpy, pillow)" >&2
+  python3 -m venv "$VENV"
+  "$VENV/bin/pip" install -q -r "$REPO/emulator/requirements.txt"
+fi
+if [[ ! -x "$REPO/.cache/micropython/ports/unix/build-x64/micropython" && "${1:-}" != "build" ]]; then
+  "$REPO/emulator/build.sh"
+fi
+exec "$VENV/bin/python" "$REPO/emulator/host/amx.py" "$@"

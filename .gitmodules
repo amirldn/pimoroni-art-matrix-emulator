@@ -1,0 +1,9 @@
+[submodule "vendor/artmatrix"]
+	path = vendor/artmatrix
+	url = https://github.com/pimoroni/artmatrix
+[submodule "vendor/artmatrix-plugins"]
+	path = vendor/artmatrix-plugins
+	url = https://github.com/pimoroni/artmatrix-plugins
+[submodule "vendor/picovector-micropython"]
+	path = vendor/picovector-micropython
+	url = https://github.com/pimoroni/picovector-micropython

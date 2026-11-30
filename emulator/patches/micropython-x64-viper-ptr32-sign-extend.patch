@@ -1,0 +1,20 @@
+diff --git a/py/asmx64.c b/py/asmx64.c
+index d9f33cf..104d8cb 100644
+--- a/py/asmx64.c
++++ b/py/asmx64.c
+@@ -305,11 +305,10 @@ void asm_x64_mov_mem16_to_r64zx(asm_x64_t *as, int src_r64, int src_disp, int de
+ }
+ 
+ void asm_x64_mov_mem32_to_r64zx(asm_x64_t *as, int src_r64, int src_disp, int dest_r64) {
+-    if (src_r64 < 8 && dest_r64 < 8) {
+-        asm_x64_write_byte_1(as, OPCODE_MOV_RM64_TO_R64);
+-    } else {
+-        asm_x64_write_byte_2(as, REX_PREFIX | REX_R_FROM_R64(dest_r64) | REX_B_FROM_R64(src_r64), OPCODE_MOV_RM64_TO_R64);
+-    }
++    // Art Matrix emulator: sign-extend (MOVSXD r64, r/m32), not zero-extend.
++    // On the device (32-bit Cortex-M33) a viper ptr32 load fills the whole
++    // machine word, so 0xffffffff reads back as -1; plugins rely on that.
++    asm_x64_write_byte_2(as, REX_PREFIX | REX_W | REX_R_FROM_R64(dest_r64) | REX_B_FROM_R64(src_r64), 0x63);
+     asm_x64_write_r64_disp(as, dest_r64, src_r64, src_disp);
+ }
+ 
