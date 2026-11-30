@@ -1,0 +1,8 @@
+{
+  "name": "Bench",
+  "version": "1.0.0",
+  "description": "Times fixed drawing and Python workloads per frame",
+  "author": "Art Matrix emulator",
+  "category": "Visualisations",
+  "requires_internet": false
+}
