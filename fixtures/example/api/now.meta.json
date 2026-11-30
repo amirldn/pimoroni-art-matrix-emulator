@@ -1,0 +1,10 @@
+{
+  "sequence": [
+    {"status": 401, "json": {"error": {"status": 401, "message": "token expired"}}, "times": 1},
+    {"body": "now.first.json", "times": 2},
+    {"body": "now.second.json", "times": 1},
+    {"status": 204, "times": 1},
+    {"status": 429, "headers": {"Retry-After": "7"}, "times": 1},
+    {"body": "now.second.json", "chunked": true}
+  ]
+}

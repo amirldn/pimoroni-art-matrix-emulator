@@ -9,6 +9,8 @@ in a browser with an LED-panel look, or renders them headless to PNG/GIF.
   ./amx run plugins/planes flipdots   rotate between plugins, like the device
   ./amx render aurora -n 90 --gif out/aurora.gif
   ./amx list                          plugins it can find
+  ./amx run mine --fixtures fixtures/example --config 'mine.api_base={{base}}'
+                                      canned API responses (docs/FIXTURES.md)
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import fixtures  # noqa: E402
 import led  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -174,10 +177,13 @@ class Emulator:
         self.update_us = deque(maxlen=120)
         self.proc: subprocess.Popen | None = None
         self.generation = 0
+        self.fixtures: fixtures.FixtureServer | None = None
 
     def start(self) -> None:
         ensure_built()
         prepare_root(self.plugins, self.configs)
+        if self.fixtures:
+            self.fixtures.reset()   # a reload replays sequences from their first step
         read_fd, write_fd = os.pipe()
         cmd = [str(MICROPYTHON), "-X", f"heapsize={HEAPSIZE}", str(RUNNER), str(ROOT),
                str(write_fd), str(self.fps), "1" if self.virtual else "0",
@@ -201,6 +207,8 @@ class Emulator:
 
     def cleanup(self) -> None:
         self.stop()
+        if self.fixtures:
+            self.fixtures.stop()
         shutil.rmtree(ROOT, ignore_errors=True)
 
     def restart(self) -> None:
@@ -346,11 +354,38 @@ def watch(emu: Emulator, dirs: list[Path]) -> None:
             emu.restart()
 
 
+def start_fixtures(args) -> fixtures.FixtureServer | None:
+    """The fixture server for --fixtures, or None. With one running, {{base}} in a
+    --config value becomes its address, e.g. --config 'mine.api_base={{base}}'."""
+    configs = args.config or []
+    if not args.fixtures:
+        if any("{{base}}" in c for c in configs):
+            sys.exit("amx: {{base}} in --config needs --fixtures DIR")
+        return None
+    try:
+        server = fixtures.FixtureServer([Path(f) for f in args.fixtures], args.fixtures_port).start()
+    except fixtures.FixtureError as e:
+        sys.exit(f"amx: {e}")
+    moved = "" if server.port == args.fixtures_port else f" (port {args.fixtures_port} was busy)"
+    print(f"amx: fixtures from {', '.join(args.fixtures)} at {server.base}{moved}", flush=True)
+    args.config = [c.replace("{{base}}", server.base) for c in configs]
+    return server
+
+
+def attach_fixtures(emu: Emulator, server: fixtures.FixtureServer | None) -> None:
+    """Request log lines go to the run's output, beside the plugin's own."""
+    if server:
+        emu.fixtures = server
+        server.log = emu._say
+
+
 def cmd_run(args) -> None:
     plugins = [resolve_plugin(p) for p in args.plugins]
+    server = start_fixtures(args)
     emu = Emulator(plugins, args.fps, args.delay, virtual=False, frames=0,
                    epoch_offset=epoch_offset(args.at), configs=parse_configs(args.config),
                    slowdown=args.slowdown)
+    attach_fixtures(emu, server)
     emu.start()
     threading.Thread(target=emu.pump, daemon=True).start()
     if not args.no_watch:
@@ -376,9 +411,11 @@ def cmd_run(args) -> None:
 
 def cmd_render(args) -> None:
     plugins = [resolve_plugin(p) for p in args.plugins]
+    server = start_fixtures(args)
     emu = Emulator(plugins, args.fps, args.delay, virtual=True, frames=args.frames,
                    epoch_offset=epoch_offset(args.at), configs=parse_configs(args.config),
                    slowdown=args.slowdown, echo=not args.quiet)
+    attach_fixtures(emu, server)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     emu.start()
@@ -457,6 +494,13 @@ def main() -> None:
                        help="settings, as the plugin's config.html would save them")
         p.add_argument("--at", metavar="ISO", help="pretend it's this UTC time, e.g. 2026-12-18T09:00")
         p.add_argument("--brightness", type=float, default=1.0, help="panel brightness 0-1")
+        p.add_argument("--fixtures", metavar="DIR", action="append",
+                       help="serve canned API responses from DIR (repeat to layer folders,"
+                            " first match wins); {{base}} in --config is its address"
+                            " (docs/FIXTURES.md)")
+        p.add_argument("--fixtures-port", type=int, default=fixtures.DEFAULT_PORT,
+                       help=f"port for --fixtures (default {fixtures.DEFAULT_PORT}; any free"
+                            " one if that's busy)")
 
     p = sub.add_parser("run", help="live preview in the browser")
     common(p)

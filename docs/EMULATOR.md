@@ -81,6 +81,23 @@ least a dithered glimmer.
 | **Rear LEDs on a wall** | Real spread depends on the wall, the distance and where the LEDs sit | The colour and level sent to each LED are exact; the wall picture is a guess |
 | **Panel light** | A monitor can't show LED brightness, and the dot/glow are a stylisation | Judge colour choices on the device before committing to them |
 
+## Fake API data (fixtures)
+
+Plugins that fetch from web APIs can run against canned responses:
+
+```bash
+./amx run mine --fixtures fixtures/example --config 'mine.api_base={{base}}'
+```
+
+`--fixtures DIR` (repeatable, first match wins) serves `DIR` over HTTP on
+`127.0.0.1:8129` for the length of the run, by request path and method, and
+logs each request in the run's output. Status codes, headers and sequences
+(a 401 then a 200, a track that changes every few polls) come from
+`NAME.meta.json` sidecars; `{{base}}` in fixture files and `--config` values
+is the server's address. The plugin's one setting, `api_base`, sends all its
+requests there. Layout, sidecars, sequences and the plugin convention:
+[FIXTURES.md](FIXTURES.md); `fixtures/fetch_probe` is the end-to-end self-test.
+
 ## Compatibility
 
 `emulator/tools/sweep.py` renders every official plugin headless and writes
@@ -89,14 +106,67 @@ run cleanly.** The three that don't are hardware-bound: `co2_matrix`
 (`breakout_scd41`), `galileo_thermometer` (`breakout_bme280`), `kritter`
 (`ulab`).
 
-## Calibrating against the device (once it arrives)
+## Calibrating against the device
 
-1. Deploy `emulator/tools/bench` (to be written: draws a fixed workload and
-   prints ms per frame over USB serial) and run it on the device.
-2. Run the same with `./amx render bench --slowdown 1` here.
-3. Device ms ÷ host ms is the K to put in `SLOWDOWN` in `emulator/host/amx.py`.
-   Do it for a vector-heavy and a Python-heavy workload; if they differ a lot,
-   per-plugin K is worth adding.
+`emulator/tools/bench` is an ordinary plugin that runs three fixed workloads
+in turn, 120 timed frames each, and prints one line per workload, then starts
+again:
+
+- **vector**: the now-playing disc. A 160 px cover drawn at import, rotated
+  onto a 128 px circle with `brush.image` (bilinear), alpha pies, strokes,
+  the rim arcs, an alpha card and three lines of pixel-font text.
+- **python**: 1000 passes of integer and float arithmetic, list and dict work
+  and a function call. No drawing.
+- **blit**: one 128×104 image blitted to the screen.
+
+```text
+bench vector: 0.34 ms/frame (n=120, min 0.32, max 0.47)
+bench python: 0.69 ms/frame (n=120, min 0.65, max 0.83)
+bench blit: 0.02 ms/frame (n=120, min 0.02, max 0.04)
+```
+
+The current workload and the last results are also drawn at the top of the
+screen. Only the workload is timed, with `time.ticks_us()`. Everything is
+fixed (sizes, loop counts, the disc's angle per frame), so both sides do the
+same work.
+
+**On the host**, render at `--slowdown 1`. From this repo's root:
+
+```bash
+./amx render emulator/tools/bench --slowdown 1 -n 760
+```
+
+From a project that keeps this repo as the `emulator/` submodule:
+
+```bash
+./amx render emulator/emulator/tools/bench --slowdown 1 -n 760
+```
+
+760 frames is two rounds. Use `render`, not `run`: under `render` the clock a
+plugin sees runs at `--slowdown` times real time inside a frame
+(`emulator/runtime/time.py`), so at 1 the numbers are real host time, and at
+the default they are the host's estimate of the device (100× the same
+numbers). Under `run` the clock is real, whatever `--slowdown` says.
+
+**On the device**, switch every other plugin off so the bench isn't faded in
+and out, then:
+
+```bash
+scripts/deploy.sh emulator/tools/bench
+mpremote repl
+```
+
+Switch it on at `http://<name>.local`. The `bench ...` lines appear in the
+REPL (Ctrl-] leaves it). On the device `ticks_us()` is the hardware
+microsecond timer. 120 frames at an estimated 35 to 70 ms takes a few seconds
+per workload.
+
+**K** for each workload is device ms ÷ host ms (at `--slowdown 1`), from the
+second round on both sides. Put the vector K in `SLOWDOWN` in
+`emulator/host/amx.py`, since most plugins are drawing-bound. If the python
+K is far from it, a per-plugin K is worth adding. The python workload also
+carries the 64-bit build's boxed floats, so part of its K is that, not the
+interpreter.
 
 ## Troubleshooting
 

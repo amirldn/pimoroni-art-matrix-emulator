@@ -1,0 +1,7 @@
+{
+  "fetched_at": {{now_ms}},
+  "progress_ms": {{step_ms}},
+  "playing": true,
+  "item": {"name": "First light", "artist": "Example Band", "duration_ms": 200000,
+           "cover": "{{base}}/covers/example-a"}
+}

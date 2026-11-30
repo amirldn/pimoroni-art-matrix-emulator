@@ -1,0 +1,17 @@
+diff --git a/extmod/vfs_posix.c b/extmod/vfs_posix.c
+index 27f833e..d46f9d6 100644
+--- a/extmod/vfs_posix.c
++++ b/extmod/vfs_posix.c
+@@ -340,7 +340,11 @@ static MP_DEFINE_CONST_FUN_OBJ_2(vfs_posix_remove_obj, vfs_posix_remove);
+ static mp_obj_t vfs_posix_rename(mp_obj_t self_in, mp_obj_t old_path_in, mp_obj_t new_path_in) {
+     vfs_posix_require_writable(self_in);
+     mp_obj_vfs_posix_t *self = MP_OBJ_TO_PTR(self_in);
+-    const char *old_path = vfs_posix_get_path_str(self, old_path_in);
++    // Art Matrix emulator: copy the old path out of self->root before the new
++    // path is built in the same buffer, or a rooted mount renames the new path
++    // onto itself and fails with ENOENT (fetch.py's file= downloads rename
++    // X.part to X). Upstream MicroPython later fixed it the same way.
++    const char *old_path = mp_obj_str_get_str(vfs_posix_get_path_obj(self, old_path_in));
+     const char *new_path = vfs_posix_get_path_str(self, new_path_in);
+     MP_THREAD_GIL_EXIT();
+     int ret = rename(old_path, new_path);
