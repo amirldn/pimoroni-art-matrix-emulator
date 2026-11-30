@@ -98,6 +98,108 @@ is the server's address. The plugin's one setting, `api_base`, sends all its
 requests there. Layout, sidecars, sequences and the plugin convention:
 [FIXTURES.md](FIXTURES.md); `fixtures/fetch_probe` is the end-to-end self-test.
 
+## Checks
+
+`./amx check` renders a plugin headless once per **case** and fails if any
+case goes wrong. It's the "does it still work" test to run after every change.
+
+```bash
+./amx check fixtures/fetch_probe              # cases from fixtures/fetch_probe/checks.json
+./amx check mine --case busy=fixtures/busy,fixtures/common --require 'ready'
+./amx check mine --only busy -v               # one case, with the plugin's output
+```
+
+Each case prints one line (`PASS`/`FAIL`, frames, plugin time, `update()`
+cost), and the run ends with a summary. The exit code is 0 only if every case
+passes. Each case writes `out/checks/<plugin>/<case>.png`, 8 frames sampled
+evenly across the run with the LED look (`--strip`, `--scale`), and
+`<case>.log`, the full output.
+
+### Cases
+
+Without `--case` or `--cases FILE`, cases come from `checks.json` in the
+plugin's folder, or there's one plain case with no fixtures. A case file:
+
+```json
+{
+  "frames": 400,
+  "cases": {
+    "example": {
+      "fixtures": ["../example"],
+      "require": ["^PROBE PASS$"],
+      "forbid": ["PROBE FAIL"]
+    },
+    "dim": {"brightness": 0.2, "config": {"empty": 1}}
+  }
+}
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `fixtures` | fixture folders, layered (first match wins), relative to the case file | none |
+| `config` | the plugin's settings, as `--config` would give them | `{}` |
+| `frames`, `fps` | how long to render | 600, 60 |
+| `slowdown` | as `render --slowdown` | **1** (see timing) |
+| `at` | pretend UTC time, e.g. `2026-12-18T09:00` | now |
+| `brightness` | panel brightness for the strip | 1 |
+| `require`, `forbid` | regexes matched against the whole output (plugin prints and fixture request lines), multiline | none |
+| `max_ms` | budget for `update()`, ms | none |
+
+Keys at the top level apply to every case; a case's own keys win. On the
+command line, `--case NAME=DIR,DIR` adds a case (`NAME=` for none; folders
+relative to the current one), `--config KEY=VALUE`, `--require` and
+`--forbid` are added to every case, and `-n`, `--fps`, `--slowdown`, `--at`,
+`--brightness` and `--max-ms` replace the cases' values.
+
+When a case has fixtures, `api_base` is set to `{{base}}` (the fixture
+server's address) unless the case sets it, so a plugin that follows the
+`api_base` convention ([FIXTURES.md](FIXTURES.md)) needs nothing more.
+
+### What fails a case
+
+- the plugin fails to import;
+- `update()` raises, even once (5 in a row is also reported as "skipped": the
+  firmware moves on from the plugin);
+- any other traceback in the output;
+- no frames, or fewer than asked for (the emulator stopped);
+- a `require` pattern that doesn't match, or a `forbid` pattern that does;
+- a fixture folder that doesn't exist;
+- `update()`'s mean over the run above `max_ms`. That's real host time per
+  frame, from every frame but the first, so it doesn't depend on `slowdown`.
+  The line also shows the worst frame and the device estimate (mean x
+  `SLOWDOWN`). `render`'s summary averages only the last 120 frames, so it
+  shifts with what's on screen at the end.
+
+### Timing
+
+Three clocks are in play:
+
+- **The plugin's clock** (`time.ticks_ms()`) is virtual. Each frame advances
+  it by `max(1000 / fps, host cost x slowdown)` ms (`emulator/runtime/run.py`,
+  the `virtual_ms +=` line near the end), and inside a frame it runs at
+  `slowdown` times real time (`emulator/runtime/time.py`, `_virtual_us`). A
+  render runs as fast as the host can, typically 10 to 30 times faster than
+  real time.
+- **`fetch`'s timeouts** use the real clock (`emulator/runtime/emu_net.py`),
+  so a request takes a few frames of real time.
+- **The fixture server** is on the real clock: `seconds` steps and
+  `{{step_ms}}` count wall time.
+
+So at the default `slowdown` of `render` (100), how much plugin time a run
+covers depends on how fast the host is that day. `check` defaults to
+`slowdown` 1, where every frame is exactly `1/fps` of plugin time (while
+`update()` costs under that), so `frames / fps` is the plugin time covered and
+a plugin that polls every P seconds gets about `frames / fps / P` polls,
+every run.
+
+For repeatable cases:
+
+- step fixture sequences by `times`, not `seconds`;
+- choose `frames` to cover the polls you need: steps x poll interval x fps,
+  plus a margin for the requests themselves;
+- if the plugin's poll interval is long, give it a setting and shorten it in
+  the case's `config`.
+
 ## Compatibility
 
 `emulator/tools/sweep.py` renders every official plugin headless and writes

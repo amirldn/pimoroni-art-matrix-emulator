@@ -1,0 +1,10 @@
+{
+  "frames": 400,
+  "cases": {
+    "example": {
+      "fixtures": ["../example"],
+      "require": ["^PROBE PASS$"],
+      "forbid": ["PROBE FAIL"]
+    }
+  }
+}

@@ -157,3 +157,6 @@ wildcard hit and miss.
 ```
 
 It prints one line per step and ends with `PROBE PASS` or `PROBE FAIL: ...`.
+`./amx check fixtures/fetch_probe` runs the same thing from
+`fixtures/fetch_probe/checks.json` and fails unless it prints `PROBE PASS`
+([EMULATOR.md](EMULATOR.md), *Checks*).

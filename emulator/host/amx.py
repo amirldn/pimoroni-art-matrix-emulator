@@ -9,6 +9,7 @@ in a browser with an LED-panel look, or renders them headless to PNG/GIF.
   ./amx run plugins/planes flipdots   rotate between plugins, like the device
   ./amx render aurora -n 90 --gif out/aurora.gif
   ./amx list                          plugins it can find
+  ./amx check mine                    headless checks, cases from mine/checks.json
   ./amx run mine --fixtures fixtures/example --config 'mine.api_base={{base}}'
                                       canned API responses (docs/FIXTURES.md)
 """
@@ -478,6 +479,14 @@ def cmd_build(_args) -> None:
     subprocess.run([str(REPO / "emulator/build.sh")], check=True)
 
 
+def check_tool():
+    """emulator/tools/check.py, sharing this module rather than importing a second copy."""
+    sys.modules.setdefault("amx", sys.modules[__name__])
+    sys.path.insert(0, str(REPO / "emulator/tools"))
+    import check
+    return check
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="amx", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -521,6 +530,13 @@ def main() -> None:
     p.add_argument("--wall", action="store_true", help="show the frame on a wall lit by its rear LEDs")
     p.add_argument("-q", "--quiet", action="store_true", help="don't echo plugin output")
     p.set_defaults(fn=cmd_render)
+
+    p = sub.add_parser("check", help="headless checks: render each case, fail on plugin errors",
+                       description="Render a plugin once per case (fixtures + settings) and fail"
+                                   " on import errors, update() exceptions, missing frames,"
+                                   " output patterns or a time budget. docs/EMULATOR.md, Checks.")
+    check_tool().add_arguments(p)
+    p.set_defaults(fn=lambda a: check_tool().cmd_check(a))
 
     sub.add_parser("list", help="plugins it can find").set_defaults(fn=cmd_list)
     sub.add_parser("build", help="build the emulator's MicroPython").set_defaults(fn=cmd_build)
