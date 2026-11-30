@@ -94,6 +94,12 @@ rear LEDs). Run them like any other plugin.
 | `scripts/deploy.sh` | USB deploy with `mpremote` |
 | `plugins/` | Put your own plugins here (or anywhere, and pass the path) |
 
+### Using it from your own project
+
+Add this repo as a submodule (say at `emulator/`) and keep your plugins in
+your project's `plugins/`. Run `emulator/amx` from your project's root: plugins
+are looked up by name in `./plugins` first, then here, then the official ones.
+
 ## Updating the vendored code
 
 ```bash

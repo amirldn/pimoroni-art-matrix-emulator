@@ -62,19 +62,24 @@ SLOWDOWN = 100.0
 
 # --- plugins and the device filesystem ---------------------------------------
 
+def plugin_dirs() -> list[Path]:
+    """Where plugins are looked up by name: ./plugins (a project that keeps this
+    emulator as a submodule), this repo's plugins/, then the official ones."""
+    dirs = [Path.cwd() / "plugins", OURS, OFFICIAL]
+    return list(dict.fromkeys(d.resolve() for d in dirs if d.is_dir()))
+
+
 def resolve_plugin(spec: str) -> Path:
-    p = Path(spec)
-    for candidate in (p, OURS / spec, OFFICIAL / spec):
+    for candidate in (Path(spec), *(d / spec for d in plugin_dirs())):
         if (candidate / "__init__.py").is_file():
             return candidate.resolve()
-    sys.exit(f"amx: no plugin '{spec}' (looked in ., plugins/, vendor/artmatrix-plugins/)")
+    looked = ", ".join(str(d) for d in plugin_dirs())
+    sys.exit(f"amx: no plugin '{spec}' (looked for a folder, then in {looked})")
 
 
 def list_plugins() -> list[tuple[str, Path, dict]]:
     found = []
-    for base in (OURS, OFFICIAL):
-        if not base.is_dir():
-            continue
+    for base in plugin_dirs():
         for d in sorted(base.iterdir()):
             if (d / "__init__.py").is_file():
                 try:
@@ -428,7 +433,7 @@ def epoch_offset(at: str | None) -> int:
 
 def cmd_list(_args) -> None:
     for name, path, meta in list_plugins():
-        where = "ours" if path.parent == OURS else "official"
+        where = "official" if path.parent == OFFICIAL.resolve() else "local"
         print(f"{name:28} {where:9} {meta.get('category', ''):15} {meta.get('description', '')}")
 
 
