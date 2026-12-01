@@ -191,6 +191,15 @@ class Fixtures:
         return status, headers, data, note
 
 
+class _Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # A plugin dropping an idle keep-alive socket (at the end of a run, or
+        # when fetch resets after an error) isn't a fixture problem: stay quiet.
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
 class FixtureServer:
     """Fixtures served over HTTP on 127.0.0.1, in a background thread."""
 
@@ -199,11 +208,11 @@ class FixtureServer:
         self.log = log
         handler = _make_handler(self)
         try:
-            self.httpd = ThreadingHTTPServer(("127.0.0.1", port), handler)
+            self.httpd = _Server(("127.0.0.1", port), handler)
         except OSError as e:
             if e.errno != errno.EADDRINUSE:
                 raise
-            self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)  # any free port
+            self.httpd = _Server(("127.0.0.1", 0), handler)  # any free port
         self.httpd.daemon_threads = True
         self.port = self.httpd.server_address[1]
         # 127.0.0.1, not localhost: localhost may resolve to ::1 first, and the
