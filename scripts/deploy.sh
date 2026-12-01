@@ -8,8 +8,8 @@
 #   scripts/deploy.sh --no-reset plugins/planes
 #
 # Plugins land in /lib/plugins/<folder>/ (vendor/artmatrix/docs/plugins.md).
-# The device's own config.json is never overwritten (and checks.json, the
-# emulator's check cases, is never copied), so settings saved on
+# The device's own config.json is never overwritten (and checks.json and
+# checks/, the emulator's check cases and fixtures, are never copied), so settings saved on
 # http://<name>.local survive a redeploy. Afterwards, switch the plugin on from
 # that settings page. Close Thonny first: only one program can hold the port.
 set -euo pipefail
@@ -87,10 +87,10 @@ try:
     os.mkdir('/lib/plugins/$name${sub#.}')
 except OSError:
     pass"
-  done < <(cd "$dir" && find . -type d -not -path '*/__pycache__*' | sort)
+  done < <(cd "$dir" && find . -type d -not -path '*/__pycache__*' -not -path './checks' -not -path './checks/*' | sort)
   while IFS= read -r file; do
     add fs cp "$dir/${file#./}" ":/lib/plugins/$name/${file#./}"
-  done < <(cd "$dir" && find . -type f -not -path '*/__pycache__/*' -not -name 'config.json' -not -name 'checks.json' \
+  done < <(cd "$dir" && find . -type f -not -path '*/__pycache__/*' -not -name 'config.json' -not -name 'checks.json' -not -path './checks/*' \
              -not -name '*.pyc' -not -name '.DS_Store' -not -name '.env' -not -name 'secrets*' | sort)
 done
 if [[ $RESET -eq 1 ]]; then
