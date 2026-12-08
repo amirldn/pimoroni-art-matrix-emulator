@@ -127,6 +127,9 @@ def prepare_root(plugins: list[Path], configs: dict[str, dict[str, str]]) -> Non
         (ROOT / name).symlink_to(target)
     for module in (FIRMWARE / "lib").glob("*.py"):
         (ROOT / "lib" / module.name).symlink_to(module)
+    # our firmware's scheduler (firmware/README.md), where the patched main.py
+    # finds it on the device
+    (ROOT / "lib/scheduler.py").symlink_to(REPO / "firmware/scheduler.py")
 
     defaults = (FIRMWARE / "defaults/config.py").read_text()
     names = [p.name for p in plugins]

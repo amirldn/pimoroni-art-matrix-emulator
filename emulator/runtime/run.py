@@ -198,6 +198,12 @@ fading = False
 fade_start = last_changed = time.ticks_ms()
 frame = 0
 
+# what to show next: firmware/scheduler.py, as the patched main.py uses it.
+# With no hooked plugins it reduces to the stock slideshow every DELAY s.
+import scheduler  # noqa: E402
+
+sched = scheduler.Scheduler(DELAY)
+
 while MAX_FRAMES == 0 or frame < MAX_FRAMES:
     t0 = time._t.ticks_us()  # real clock, even under the virtual one
     _emu.frame_start_us = t0
@@ -208,22 +214,28 @@ while MAX_FRAMES == 0 or frame < MAX_FRAMES:
     if fading:
         progress = min(1.0, time.ticks_diff(time.ticks_ms(), fade_start) / FADE_DURATION)
         mix = int(255 * easeOutCubic(progress))
+        sched.background(modules, prev, current)
         run_plugin(modules[prev][0], modules[prev][1], prev_slot)
         run_plugin(name, module, current_slot)
         if progress >= 1.0:
             fading = False
         display.update(mix if current_slot else 255 - mix)
     else:
+        sched.background(modules, current)
         healthy = run_plugin(name, module, current_slot)
         display.update(255 if current_slot else 0)
-        due = DELAY > 0 and time.ticks_diff(time.ticks_ms(), last_changed) > DELAY * 1000
-        if (due or want_next or not healthy) and len(modules) > 1:
+        nxt = sched.pick(modules, current) if len(modules) > 1 else current
+        if (want_next or not healthy) and nxt == current and len(modules) > 1:
+            nxt = (current + 1) % len(modules)      # n in the viewer, or a broken plugin
+        if nxt != current:
+            print(f"showing {modules[nxt][0]} at {time.ticks_ms() / 1000:.1f} s")
             prev, prev_slot = current, current_slot
-            current = (current + 1) % len(modules)
+            current = nxt
             current_slot = 1 - prev_slot
             run_plugin(modules[current][0], modules[current][1], current_slot)
             fading = True
             fade_start = last_changed = time.ticks_ms()
+            sched.shown()
             gc.collect()
 
     update_us = time.ticks_diff(time._t.ticks_us(), t0)

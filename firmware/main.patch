@@ -1,0 +1,71 @@
+--- main.py.stock
++++ main.py
+@@ -11,6 +11,7 @@
+ import fetch
+ import machine
+ import ntptime
++import scheduler
+ import sdcard
+ import splash
+ import version
+@@ -1421,14 +1422,21 @@
+         memoryview(surfaces[label_slot])[LABEL_START:LABEL_START + LABEL_BYTES] = label_patch
+ 
+ 
+-def start_transition():
++# Picks what to show from the plugins' optional hooks instead of a fixed
++# turn each (lib/scheduler.py, from the emulator's firmware/ folder).
++sched = scheduler.Scheduler(0)
++
++
++def start_transition(target=None):
+     global current_plugin, current_slot, prev_plugin, prev_slot, fade_start, fading, last_changed
+     global fade_animate_prev
+ 
+     prev_plugin = current_plugin
+     prev_slot = current_slot
+ 
+-    current_plugin = (current_plugin + 1) % len(modules)
++    current_plugin = (current_plugin + 1) % len(modules) if target is None else target
++    sched.shown()
++    print("showing", modules[current_plugin][0])
+ 
+     outgoing_direct = modules[prev_plugin][0] in direct_framebuffer
+ 
+@@ -1491,8 +1499,11 @@
+                 # Both plugins animate through the fade; core1 composites. The
+                 # outgoing one holds its last frame if the pair costs too much.
+                 if fade_animate_prev:
++                    sched.background(modules, prev_plugin, current_plugin)
+                     prev_name, prev_module = modules[prev_plugin]
+                     run_plugin(prev_name, prev_module, prev_slot)
++                else:
++                    sched.background(modules, current_plugin)
+                 run_plugin(name, module, current_slot)
+ 
+                 if progress >= 1.0:
+@@ -1500,6 +1511,7 @@
+ 
+                 await flip(mix if current_slot else 255 - mix, (0, 1), current_slot)
+             else:
++                sched.background(modules, current_plugin)
+                 healthy = run_plugin(name, module, current_slot, verify=True)
+ 
+                 # just found to write surface 0, so show that rather than the
+@@ -1509,9 +1521,13 @@
+ 
+                 await flip(255 if current_slot else 0, (current_slot,), current_slot)
+ 
+-                due = (time.time() - last_changed) > delay
+-                if (due or not healthy) and len(modules) > 1:
+-                    start_transition()
++                if len(modules) > 1:
++                    sched.delay_ms = delay * 1000
++                    target = sched.pick(modules, current_plugin)
++                    if not healthy and target == current_plugin:
++                        target = (current_plugin + 1) % len(modules)
++                    if target != current_plugin:
++                        start_transition(target)
+         else:
+             builtins.screen = surfaces[0]
+             # the surface belongs to no plugin now, so the next bind restores fully
