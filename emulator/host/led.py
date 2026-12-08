@@ -191,8 +191,8 @@ def led_drive(hues: np.ndarray, brightness: float, enabled: bool = True) -> np.n
     return ((gamma[hues.astype(np.int64)] * scale) >> 16).astype(np.uint8)
 
 
-# Where the LEDs sit on the back is assumed until seen: evenly along the top
-# edge, a little in from it. The wall and its glow are a look, not a measurement.
+# The four LEDs sit in a row across the top of the back (seen on the device).
+# How their light falls on the wall is a look, not a measurement.
 WALL = (34, 31, 29)  # a dim, warm wall in a room at night (sRGB)
 
 

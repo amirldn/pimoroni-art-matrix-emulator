@@ -59,8 +59,9 @@ The **rear LEDs** are modelled exactly (`led.Ambient`): the four zones, the
 ≤ 16 cut-off, the hue normalisation, the 60 Hz quarter-gap smoothing on the
 plugin's clock, and the drive level. The viewer shows the four values each
 LED is sent and paints them as glows on a wall behind the frame;
-`./amx render … --wall` does the same headless. The LED positions (evenly
-along the top) and how light spreads on the wall are assumptions.
+`./amx render … --wall` does the same headless. The LEDs sit in a row across
+the top of the back, as on the device; how light spreads on the wall is an
+assumption.
 
 What this shows truthfully: how dark colours quantise and dither, especially
 at low brightness (drag the brightness slider down and watch gradients turn
@@ -71,14 +72,14 @@ least a dithered glimmer.
 
 | Difference | Effect | What we do about it |
 |---|---|---|
-| **Speed.** The host is ~100× faster than the RP2350 running one core of PicoVector plus the MicroPython interpreter | Plugins would look smoother than they will be | `--slowdown K` (default 100) pads every frame to K× its host cost and, headless, runs the clock K× faster inside a frame. **K is an estimate** from one comment in `game_of_life` ("~20fps"). The viewer shows host ms and estimated device ms |
+| **Speed.** The host is ~100× faster than the RP2350 running one core of PicoVector plus the MicroPython interpreter | Plugins would look smoother than they will be | `--slowdown K` (default 62) pads every frame to K× its host cost and, headless, runs the clock K× faster inside a frame. **K was measured** with the bench against an M1 Pro (vector workload; pure Python is nearer 40×, so Python-heavy plugins look a little slow). Another host wants its own measurement. The viewer shows host ms and estimated device ms |
 | **Raster vs interpreter ratio.** C++ (PicoVector) and bytecode don't slow down by the same factor on the M33 | A heavily-vector plugin and a heavily-Python one get the same K | Calibrate per plugin on hardware (below) |
 | **64-bit build.** Objects are ~2× bigger and floats are boxed (`REPR_A`), where the device is 32-bit with inline floats (`REPR_C`) | Memory use differs | Heap is set to 16 MB to stand in for the device's 8 MB. Treat "fits here" as a hint, not a promise |
 | **Viper on x86-64** (under Rosetta: MicroPython has no arm64 native emitter) | Viper `int` is 64-bit here, 32-bit on the device. Arithmetic that relies on 32-bit wrap-around differs | `ptr32` loads are patched to sign-extend, as on the device, which fixes the common case (signed tables). Wrap-around maths is not emulated |
 | **Networking.** macOS sockets, not lwIP | Timing, DNS, and one semantic: writing to a still-connecting socket | `emu_net.py` makes `fetch` wait for the connect (lwIP returns "try again"; macOS raises `ENOTCONN`). Real Wi-Fi latency and dropouts aren't modelled |
 | **No hardware peripherals** | `breakout_*` sensors, `ulab`, the mic, SD card, I2C are missing; `mic.*` reads 0 | Plugins needing them won't import (3 official ones) |
 | **No web UI** | `config.html` isn't served | `--config plugin.key=value` writes `config.json` the way the form would |
-| **Rear LEDs on a wall** | Real spread depends on the wall, the distance and where the LEDs sit | The colour and level sent to each LED are exact; the wall picture is a guess |
+| **Rear LEDs on a wall** | Real spread depends on the wall and the distance | The colour and level sent to each LED are exact; the wall picture is a guess |
 | **Panel light** | A monitor can't show LED brightness, and the dot/glow are a stylisation | Judge colour choices on the device before committing to them |
 
 ## Fake API data (fixtures)
@@ -247,7 +248,7 @@ From a project that keeps this repo as the `emulator/` submodule:
 760 frames is two rounds. Use `render`, not `run`: under `render` the clock a
 plugin sees runs at `--slowdown` times real time inside a frame
 (`emulator/runtime/time.py`), so at 1 the numbers are real host time, and at
-the default they are the host's estimate of the device (100× the same
+the default they are the host's estimate of the device (62× the same
 numbers). Under `run` the clock is real, whatever `--slowdown` says.
 
 **On the device**, switch every other plugin off so the bench isn't faded in
@@ -262,6 +263,24 @@ Switch it on at `http://<name>.local`. The `bench ...` lines appear in the
 REPL (Ctrl-] leaves it). On the device `ticks_us()` is the hardware
 microsecond timer. 120 frames at an estimated 35 to 70 ms takes a few seconds
 per workload.
+
+Quicker, with no settings touched: run the bench from the host over USB. This
+stops the device's own program for the run (the builtins `screen`, `brush`
+and friends are still there), and a soft reset brings it back:
+
+```bash
+{ cat emulator/tools/bench/__init__.py; printf '\nfor _ in range(760):\n    update()\n    display.update()\n'; } > /tmp/bench_drive.py
+mpremote run /tmp/bench_drive.py
+mpremote soft-reset
+```
+
+Measured 2026-12-08, second round, device against an M1 Pro host:
+
+| workload | device | host | K |
+|---|---|---|---|
+| vector | 21.3 ms | 0.34 ms | 62 |
+| python | 28.5 ms | 0.71 ms | 40 |
+| blit | 3.2 ms | 0.02 ms | ~160 (too small on the host to divide well) |
 
 **K** for each workload is device ms ÷ host ms (at `--slowdown 1`), from the
 second round on both sides. Put the vector K in `SLOWDOWN` in

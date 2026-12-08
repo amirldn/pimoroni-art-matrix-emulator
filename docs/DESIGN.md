@@ -68,9 +68,9 @@ follow the picture, by rules that make them steerable
 Design consequences: the top 32 rows are a control surface as well as part of
 the picture. A plugin can put its key colour there (album art, a sky) and let
 the wall echo it, or keep the top dark and place four steering pixels to give
-the wall its own colours. Where the LEDs physically sit, and how far the
-light spreads on a real wall, isn't known until the device is here; the
-emulator assumes evenly along the top edge.
+the wall its own colours. The four LEDs sit in a row across the top of the
+back (seen on the device), as the emulator draws them; how far the light
+spreads on a real wall is still a guess.
 
 ### Direct control needs custom firmware
 

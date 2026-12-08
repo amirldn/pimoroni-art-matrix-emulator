@@ -64,7 +64,7 @@ emulator doesn't have (a CO2 sensor, a BME280, `ulab`).
 ## What it can't
 
 Speed most of all: frames are padded to an estimated device cost
-(`--slowdown`, default 100×), an estimate until measured on hardware. Also
+(`--slowdown`, default 62×, measured with the bench on an M1 Pro host). Also
 memory (a 64-bit build), viper's 64-bit integers, real Wi-Fi, sensors, and
 how bright LEDs actually look. [docs/EMULATOR.md](docs/EMULATOR.md) has the
 full list and why the emulator was built this way.

@@ -57,11 +57,12 @@ HEADER_BYTES = 20
 # 32-bit with inline floats (REPR_C), so objects take about twice the room:
 # 16 MB here is roughly the device's 8. A guide, not a guarantee.
 HEAPSIZE = "16M"
-# The RP2350 runs plugins about this many times slower than this Mac. One data
-# point so far: game_of_life says "Runs ~20fps with stock clock" (about 50 ms a
-# frame) and takes ~0.4 ms here. Replace with a measurement once the hardware
-# arrives (docs/EMULATOR.md, "Calibrating").
-SLOWDOWN = 100.0
+# The RP2350 runs plugins about this many times slower than the host. Measured
+# with the bench (docs/EMULATOR.md, "Calibrating") against an M1 Pro: vector
+# 21.3 ms on the device vs 0.34 ms here (K 62), python 28.5 vs 0.71 (K 40),
+# blit 3.2 vs 0.02. Drawing dominates most plugins, so the vector K. Another
+# host wants its own measurement.
+SLOWDOWN = 62.0
 
 
 # --- plugins and the device filesystem ---------------------------------------
