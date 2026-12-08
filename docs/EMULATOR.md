@@ -266,12 +266,14 @@ per workload.
 
 Quicker, with no settings touched: run the bench from the host over USB. This
 stops the device's own program for the run (the builtins `screen`, `brush`
-and friends are still there), and a soft reset brings it back:
+and friends are still there). `mpremote reset` brings it back; not
+`mpremote soft-reset`, which leaves the board at the prompt with the
+program (and the web page) stopped:
 
 ```bash
 { cat emulator/tools/bench/__init__.py; printf '\nfor _ in range(760):\n    update()\n    display.update()\n'; } > /tmp/bench_drive.py
 mpremote run /tmp/bench_drive.py
-mpremote soft-reset
+mpremote reset
 ```
 
 Measured 2026-12-08, second round, device against an M1 Pro host:

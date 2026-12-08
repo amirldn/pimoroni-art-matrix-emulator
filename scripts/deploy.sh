@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copy plugins onto an Art Matrix over USB with mpremote.
 #
-#   scripts/deploy.sh plugins/planes                 # copy, then soft-reset
+#   scripts/deploy.sh plugins/planes                 # copy, then reset
 #   scripts/deploy.sh plugins/planes plugins/vinyl   # several at once
 #   scripts/deploy.sh --dry-run plugins/planes       # show what it would do
 #   scripts/deploy.sh --port /dev/cu.usbmodem1101 plugins/planes
