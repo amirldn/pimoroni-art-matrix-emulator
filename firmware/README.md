@@ -15,6 +15,7 @@ to that file plus one module:
 |---|---|
 | `scheduler.py` | The rules, on the device as `/lib/scheduler.py`. The emulator's runner uses the same file, so `./amx run a b c` behaves like the patched device. |
 | `main.patch` | The change to stock `main.py`: call the hooks, ask the scheduler instead of rotating on a timer. |
+| `devroutes.py`, `wifi.py` | Push, log and reboot over Wi-Fi (below). |
 | `deploy.sh` | Installs over USB. Backs up the stock file as `/main.stock.py` first; `--restore` puts it back. Refuses to touch a `/main.py` it doesn't recognise. |
 
 ## The hooks
@@ -60,6 +61,35 @@ firmware/deploy.sh --restore
 From a project with this repo as its `emulator/` submodule:
 `emulator/firmware/deploy.sh`. A broken `main.py` stops the panel and the
 settings page but not USB, so `--restore` always works.
+
+## Over Wi-Fi
+
+The USB install also adds `devroutes.py` (on the device as
+`/lib/devroutes.py`): a few routes on the settings web server to push
+files, read the log and reboot, so the cable is only for the first install
+and for recovery. `wifi.py` is the client:
+
+```bash
+export ARTMATRIX_HOST=mypanel.local
+firmware/wifi.py push --reboot path/to/plugin /lib/plugins/plugin   # changed files only
+firmware/wifi.py log -f                     # everything the panel prints
+firmware/wifi.py reboot
+firmware/deploy.sh --wifi mypanel.local     # update this firmware itself
+```
+
+- **Key.** Every route wants `Authorization: Bearer <key>`. The key is made
+  on the first USB install, kept at `~/.config/artmatrix/devkey` (outside any
+  repo; `$ARTMATRIX_KEY_FILE` to move it) and copied to the device as
+  `/devkey`. Without it, or with the wrong one, the routes answer 404 like
+  any unknown page. It's plain HTTP: the key keeps other devices on the
+  network out, not someone watching its traffic.
+- **Writes** go only to `/lib/...` and `/main.py`. A file is sent in 6 KB
+  pieces beside the real one and renamed over it when the last piece lands,
+  then checked by sha256, so a dropped push never leaves half a file.
+- **The log** is the last 16 KB printed since boot, captured through an
+  `os.dupterm` slot, so USB serial still gets everything too.
+- WebREPL is in the firmware but no use here: its file transfer only runs
+  while the REPL waits for input, so not while `main.py` runs the panel.
 
 ## Firmware updates
 

@@ -1,14 +1,15 @@
 --- main.py.stock
 +++ main.py
-@@ -11,6 +11,7 @@
+@@ -11,6 +11,8 @@
  import fetch
  import machine
  import ntptime
 +import scheduler
++import devroutes  # Wi-Fi push, log and reboot for developers (lib/devroutes.py)
  import sdcard
  import splash
  import version
-@@ -1421,14 +1422,21 @@
+@@ -1421,14 +1423,21 @@
          memoryview(surfaces[label_slot])[LABEL_START:LABEL_START + LABEL_BYTES] = label_patch
  
  
@@ -32,7 +33,7 @@
  
      outgoing_direct = modules[prev_plugin][0] in direct_framebuffer
  
-@@ -1491,8 +1499,11 @@
+@@ -1491,8 +1500,11 @@
                  # Both plugins animate through the fade; core1 composites. The
                  # outgoing one holds its last frame if the pair costs too much.
                  if fade_animate_prev:
@@ -44,7 +45,7 @@
                  run_plugin(name, module, current_slot)
  
                  if progress >= 1.0:
-@@ -1500,6 +1511,7 @@
+@@ -1500,6 +1512,7 @@
  
                  await flip(mix if current_slot else 255 - mix, (0, 1), current_slot)
              else:
@@ -52,7 +53,7 @@
                  healthy = run_plugin(name, module, current_slot, verify=True)
  
                  # just found to write surface 0, so show that rather than the
-@@ -1509,9 +1521,13 @@
+@@ -1509,9 +1522,13 @@
  
                  await flip(255 if current_slot else 0, (current_slot,), current_slot)
  
