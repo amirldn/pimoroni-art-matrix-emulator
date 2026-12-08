@@ -15,7 +15,8 @@ The device only installs over Wi-Fi from Pimoroni's own plugin index
 
    It checks the plugin (folder name, `package.json`, that every `.py`
    compiles under the same MicroPython as the emulator), copies it to
-   `/lib/plugins/<name>/` in one `mpremote` session, and soft-resets the board.
+   `/lib/plugins/<name>/` in one `mpremote` session, and resets the board
+   (a full reset: `mpremote soft-reset` would leave it stopped at the REPL).
    `--dry-run` shows the commands without touching the device; `--port` picks
    the serial port when there's more than one; `--no-reset` skips the reset.
 3. Open `http://<name>.local` (the name you gave the frame during setup) and
@@ -46,13 +47,16 @@ needing only a client ID, with the tokens saved on the device. Anything else a
 plugin needs goes in through its settings page. `deploy.sh` skips `.env`,
 `secrets*` and `config.json`.
 
-## Over the air (later, optional)
+## Over Wi-Fi
 
-`INDEX_BASE` in `vendor/artmatrix/firmware/main.py:195` points at
-`pimoroni/artmatrix-plugins`. A firmware build pointing it at a fork of that
-repo would let `/install` and `/update` fetch your plugins over Wi-Fi. That
-means building and flashing your own firmware (`vendor/artmatrix/ci/`), so
-it's not worth it until USB deploys get tedious.
+`firmware/` replaces the stock slideshow with a scheduler, and its USB
+install also adds routes for pushing files, reading the log and rebooting
+over Wi-Fi, with a key (`firmware/README.md`, *Over Wi-Fi*). After that
+first install, plugins go on without the cable:
+
+```bash
+firmware/wifi.py --host <name>.local push --reboot plugins/<name> /lib/plugins/<name>
+```
 
 ## Thin plugins, optional server
 
